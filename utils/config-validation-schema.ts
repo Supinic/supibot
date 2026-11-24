@@ -100,6 +100,7 @@ export const ConfigSchema = z.strictObject({
 		lastSeen: loggingObject
 	}),
 	modules: z.strictObject({
+		banphrases: z.unknown(),
 		"chat-modules": moduleBase("chat-modules").safeExtend({
 			"link-gatherer": z.object({
 				providers: z.array(z.object({

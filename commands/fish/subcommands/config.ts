@@ -1,31 +1,15 @@
-const hasChannelAdmin = async (context) => {
-	if (!context.channel) {
-		return {
-			success: false,
-			reply: `This setting is not available in private messages!`
-		};
-	}
-
-	const permissions = await context.getUserPermissions();
-	if (permissions.flag === sb.User.permissions.regular) {
-		return {
-			success: false,
-			reply: `You're not allowed to change this setting command here! Only administrators, channel owners and ambassadors can.`
-		};
-	}
-
-	return { success: true };
-};
+import type { FishSubcommandDefinition } from "../index.ts";
 
 const discordReactionReplies = {
 	none: `I will no longer react instead of replying to any kind of fishing.`,
 	"fail-only": `I will now react to messages instead of replying, if there is no catch or junk is caught.`,
 	all: `I will now react to all messages instead of replying to any kind of fishing.`
-};
+} as const;
 
 export default {
 	name: "config",
 	aliases: ["setup"],
+	title: "Fishing configuration in channels",
 	description: [
 		`<code>$fish config whisper on</code>`,
 		`<code>$fish config whisper off</code>`,
@@ -47,14 +31,23 @@ export default {
 				reply: `When configuring the $fish command, you must provide a type of setting!`
 			};
 		}
+		if (!context.channel) {
+			return {
+				success: false,
+				reply: `This setting is not available in private messages!`
+			};
+		}
+
+		const permissions = await context.getUserPermissions();
+		if (permissions.flag === sb.User.permissions.regular) {
+			return {
+				success: false,
+				reply: `You're not allowed to change this setting command here! Only administrators, channel owners and ambassadors can.`
+			};
+		}
 
 		switch (type.toLowerCase()) {
 			case "whisper": {
-				const check = await hasChannelAdmin(context);
-				if (!check.success) {
-					return check;
-				}
-
 				const lower = value.toLowerCase();
 				if (lower !== "on" && lower !== "off") {
 					return {
@@ -74,11 +67,7 @@ export default {
 			}
 
 			case "discord-reactions": {
-				const check = await hasChannelAdmin(context);
-				if (!check.success) {
-					return check;
-				}
-				else if (context.platform.Name !== "discord") {
+				if (context.platform.Name !== "discord") {
 					return {
 						success: false,
 						reply: `This setting is only available on Discord!`
@@ -108,4 +97,4 @@ export default {
 			};
 		}
 	}
-};
+} satisfies FishSubcommandDefinition;

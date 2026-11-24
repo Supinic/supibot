@@ -1,18 +1,14 @@
-import subcommands from "./subcommands/index.js";
+import { declare, type SubcommandDefinition } from "../../classes/command.ts";
+import { FishSubcommands } from "./subcommands/index.ts";
 
-export default {
+export type FishSubcommandDefinition = SubcommandDefinition<typeof fishCommandDefinition>;
+
+const fishCommandDefinition = declare({
 	Name: "fish",
 	Aliases: [],
-	Author: [
-		"techno_______ (2547techno)",
-		"brin____ (brian6932)",
-		"futurecreep",
-		"chusnek",
-		"supinic"
-	],
 	Cooldown: 5000,
 	Description: "Go fishing! Supports multiple subcommands - check those out in the full command description.",
-	Flags: ["mention","pipe"],
+	Flags: ["mention", "pipe"],
 	Params: [
 		{ name: "skipStory", type: "boolean" }
 	],
@@ -20,37 +16,22 @@ export default {
 	Code: (async function fish (context, ...args) {
 		const [subcommandName, ...rest] = args;
 
-		const subcommand = subcommands.find(i => i.name === subcommandName || i.aliases.includes(subcommandName));
+		const subcommand = FishSubcommands.get(subcommandName);
 		if (subcommand) {
 			return await subcommand.execute({ context }, ...rest);
 		}
 		else {
-			const defaultSubcommand = subcommands.find(i => i.default);
+			const defaultSubcommand = FishSubcommands.default;
 			return await defaultSubcommand.execute({ context }, subcommandName, ...rest);
 		}
 	}),
 	Dynamic_Description: (async function () {
-		const subcommandsDescription = subcommands
-			.sort((a, b) => {
-				if (a.default) {
-					return -1;
-				}
-				else if (b.default) {
-					return 1;
-				}
-
-				return a.name.localeCompare(b.name);
-			})
-			.flatMap(i => [
-				...i.description,
-				""
-			]);
-
+		const description = await FishSubcommands.createDescription();
 		return [
 			"<h4>The fishing minigame</h4>",
 			"",
 
-			...subcommandsDescription,
+			...description,
 			"",
 
 			"This command only exists as a collaborative effort of the following amazing people:",
@@ -69,4 +50,6 @@ export default {
 			`
 		];
 	})
-};
+});
+
+export default fishCommandDefinition;

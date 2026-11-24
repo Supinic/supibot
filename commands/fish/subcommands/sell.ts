@@ -1,5 +1,6 @@
-import { COIN_EMOJI, itemTypeDefinitions, getInitialStats, itemTypes } from "./fishing-utils.js";
-const fishEmojis = itemTypes.map(i => i.name);
+import { SupiError } from "supi-core";
+import { COIN_EMOJI, itemTypeDefinitions, getInitialStats, itemTypes, fishEmojis, isFishEmoji } from "./fishing-utils.js";
+import type { FishSubcommandDefinition } from "../index.ts";
 
 /**
  * @todo Use `modifier` to allow selling multiple fish of a single type: $fish sell TYPE 5
@@ -7,6 +8,7 @@ const fishEmojis = itemTypes.map(i => i.name);
 
 export default {
 	name: "sell",
+	title: "Sell fish or junk",
 	aliases: [],
 	description: [
 		`<code>$fish sell (item)</code>`,
@@ -29,7 +31,6 @@ export default {
 		"Sells all but one of your fish or junk, keeping one exemplar for showcase purposes."
 	],
 	execute: async ({ context }, specifier, modifier) => {
-		/** @type {UserFishData} */
 		const fishData = await context.user.getDataProperty("fishData") ?? getInitialStats();
 		if (fishData.catch.fish === 0 && fishData.catch.junk === 0) {
 			return {
@@ -80,7 +81,7 @@ export default {
 				if (itemData.type === "fish") {
 					fishData.lifetime.sold += removeAmount;
 				}
-				else if (itemData.type === "junk") {
+				else {
 					fishData.lifetime.scrapped = (fishData.lifetime.scrapped ?? 0) + removeAmount;
 				}
 			}
@@ -89,7 +90,7 @@ export default {
 			if (coinsGained === 0) {
 				return {
 					success: false,
-					reply: `You have no ${prefix}${itemTypeDefinition?.description ?? "items"} to sell!`
+					reply: `You have no ${prefix}${itemTypeDefinition.description} to sell!`
 				};
 			}
 
@@ -100,16 +101,16 @@ export default {
 
 			return {
 				reply: core.Utils.tag.trim `
-					You sold ${itemsSold} ${prefix}${itemTypeDefinition?.description ?? "items"} 
+					You sold ${itemsSold} ${prefix}${itemTypeDefinition.description} 
 					for a grand total of ${coinsGained}${COIN_EMOJI}
 					- now you have ${fishData.coins}${COIN_EMOJI}
 				`
 			};
 		}
-		else if (!fishEmojis.includes(specifier)) {
+		else if (!isFishEmoji(specifier)) {
 			return {
 				success: false,
-				reply: `You provided an unknown item type! Use one of: ${fishEmojis.join("")}`
+				reply: `You provided an unknown item type! Use one of: ${[...fishEmojis].join("")}`
 			};
 		}
 
@@ -122,6 +123,12 @@ export default {
 		}
 
 		const itemData = itemTypes.find(i => i.name === specifier);
+		if (!itemData) {
+			throw new SupiError({
+				message: `Assert error: determined fishing item does not exist: ${specifier}`
+			});
+		}
+
 		if (!itemData.sellable) {
 			return {
 				success: false,
@@ -146,13 +153,13 @@ export default {
 			suffix = ` x${sellAmount}`;
 		}
 
-		fishData.catch.types[specifier] -= sellAmount;
+		fishData.catch.types[specifier] = (fishData.catch.types[specifier] ?? 0) - sellAmount;
 		fishData.catch[itemData.type] -= sellAmount;
 
 		if (itemData.type === "fish") {
 			fishData.lifetime.sold += sellAmount;
 		}
-		else if (itemData.type === "junk") {
+		else {
 			fishData.lifetime.scrapped = (fishData.lifetime.scrapped ?? 0) + sellAmount;
 		}
 
@@ -163,7 +170,8 @@ export default {
 		await context.user.setDataProperty("fishData", fishData);
 
 		return {
+			success: true,
 			reply: `Sold your ${specifier}${suffix} for ${coinsGained}${COIN_EMOJI} - now you have ${fishData.coins}${COIN_EMOJI}`
 		};
 	}
-};
+} satisfies FishSubcommandDefinition;

@@ -1,20 +1,20 @@
 import { SupiDate } from "supi-core";
 import { randomInt } from "../../../utils/command-utils.ts";
 import { addFish, addJunk, getInitialStats, rollCatch, saveData } from "./fishing-utils.js";
+import type { FishSubcommandDefinition } from "../index.ts";
 
 const FISHING_TRIP_STATIC_DURATION = 36e5; // 1 hour
 const FISH_SUCCESS_DELAY_MIN = 30;
 
 // this is set up separately because the function calls itself recursively
 // @todo refactor, hopefully within the TS refactor
-const execute = async ({ context }, operation) => {
+const execute: FishSubcommandDefinition["execute"] = async ({ context }, operation) => {
 	let whisperOnFailure = false;
 	if (context.channel) {
 		const fishConfig = await context.channel.getDataProperty("fishConfig") ?? {};
 		whisperOnFailure = Boolean(fishConfig.whisperOnFailure);
 	}
 
-	/** @type {UserFishData} */
 	const fishData = await context.user.getDataProperty("fishData") ?? getInitialStats();
 	if (!fishData.trap) {
 		const { trap, lifetime } = getInitialStats();
@@ -23,7 +23,7 @@ const execute = async ({ context }, operation) => {
 	}
 
 	const now = SupiDate.now();
-	const { lifetime, trap } = fishData;
+	const { lifetime, trap = {} } = fishData;
 	if (fishData.readyTimestamp !== 0 && now < fishData.readyTimestamp) {
 		return {
 			replyWithPrivateMessage: whisperOnFailure,
@@ -161,6 +161,7 @@ const execute = async ({ context }, operation) => {
 export default {
 	name: "trap",
 	aliases: ["net", "trawl"],
+	title: "Set up fishing traps",
 	description: [
 		`<code>$fish trap</code>`,
 		"Lay down a bunch of fishing traps to catch fish for you.",
@@ -178,4 +179,4 @@ export default {
 		"This is a QoL feature as it saves you one more command usage!"
 	],
 	execute
-};
+} satisfies FishSubcommandDefinition;
