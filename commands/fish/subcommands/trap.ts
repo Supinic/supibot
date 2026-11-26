@@ -1,6 +1,6 @@
 import { SupiDate } from "supi-core";
 import { randomInt } from "../../../utils/command-utils.ts";
-import { addFish, addJunk, getInitialStats, rollCatch, saveData, type FishingData } from "./fishing-utils.js";
+import { addFish, addJunk, getInitialStats, rollCatch, saveData, type FishingData } from "./fishing-utils.ts";
 import type { FishSubcommandDefinition } from "../index.ts";
 
 const FISHING_TRIP_STATIC_DURATION = 36e5; // 1 hour

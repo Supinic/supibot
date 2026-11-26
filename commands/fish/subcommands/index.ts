@@ -1,14 +1,14 @@
 import { SubcommandCollection } from "../../../classes/command.ts";
 import type { FishCommandShape, FishSubcommandDefinition } from "../index.ts";
 
-import BuySubcommand from "./buy.js";
-import ConfigSubcommand from "./config.js";
-import FishSubcommand from "./fish.js";
+import BuySubcommand from "./buy.ts";
+import ConfigSubcommand from "./config.ts";
+import FishSubcommand from "./fish.ts";
 import LeaderboardSubcommand from "./leaderboard.ts";
-import SellSubcommand from "./sell.js";
-import ShowSubcommand from "./show.js";
-import StatsSubcommand from "./stats.js";
-import TrapSubcommand from "./trap.js";
+import SellSubcommand from "./sell.ts";
+import ShowSubcommand from "./show.ts";
+import StatsSubcommand from "./stats.ts";
+import TrapSubcommand from "./trap.ts";
 
 const subcommands: FishSubcommandDefinition[] = [
 	BuySubcommand,

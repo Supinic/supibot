@@ -1,4 +1,4 @@
-import { itemTypes } from "./fishing-utils.js";
+import { itemTypes } from "./fishing-utils.ts";
 import { unping } from "../../../utils/command-utils.ts";
 
 // @todo refactor to FishSubcommandDefinition once `$fish` is being reworked to TS

@@ -1,5 +1,5 @@
 import { SupiError } from "supi-core";
-import { COIN_EMOJI, getInitialStats, hasFishedBefore, itemTypes, itemTypeDefinitions } from "./fishing-utils.js";
+import { COIN_EMOJI, getInitialStats, hasFishedBefore, itemTypes, itemTypeDefinitions } from "./fishing-utils.ts";
 import type { FishSubcommandDefinition } from "../index.ts";
 import { typedEntries } from "../../../utils/ts-helpers.ts";
 

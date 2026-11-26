@@ -1,4 +1,4 @@
-import { hasFishedBefore } from "./fishing-utils.js";
+import { hasFishedBefore } from "./fishing-utils.ts";
 import type { FishSubcommandDefinition } from "../index.ts";
 
 type StatsData = {
