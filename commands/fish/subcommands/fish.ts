@@ -1,7 +1,5 @@
 import { SupiDate } from "supi-core";
 import { randomInt } from "../../../utils/command-utils.ts";
-import { logger } from "../../../singletons/logger.ts";
-import { checkLimits } from "../../gpt/cache-control.ts";
 import {
 	baitTypes,
 	COIN_EMOJI, type FishDiscordReactionType,
@@ -9,21 +7,11 @@ import {
 	getEmote,
 	getInitialStats,
 	getWeightedCatch, type UnsafeFishingData
-} from "./fishing-utils.js";
+} from "./fishing-utils.ts";
 import type Platform from "../../../platforms/template.ts";
 import type { FishSubcommandDefinition } from "../index.ts";
 
-const gptStyles = ["exciting", "spooky", "smug", "radical", "mysterious", "hilarious", "enchanting", "touching", "intriguing"];
-const createGptPrompt = (executor: string, resultFish: string, sizeString: string): string => core.Utils.tag.trim `
-	Write a short, ${core.Utils.randArray(gptStyles)} fishing story
-	about a user named "${executor}"
-	who catches a ${resultFish} in the water and keeps it!
-	${sizeString}
-	Make it very concise - a maximum of 150 characters.
-`;
-
 const formatDelay = (delay: number): string => core.Utils.timeDelta(SupiDate.now() + delay, true);
-
 const useDiscordReactions = (platform: Platform, config: FishDiscordReactionType, resultType: "catch" | "fail" | "success") => {
 	if (platform.name !== "discord") {
 		return false;
@@ -237,41 +225,6 @@ export default {
 				success: true,
 				discord: { reactions: ["🎉", fishType] }
 			};
-		}
-
-		const gptLimitResult = await checkLimits(context.user);
-		const gptRoll = randomInt(1, 3);
-
-		if (!context.params.skipStory && sb.Command.get("gpt") && gptRoll === 1 && gptLimitResult.success) {
-			const gptCommand = sb.Command.getAsserted("gpt");
-			const prompt = createGptPrompt(context.user.Name, fishType, sizeString);
-			const fauxContext = sb.Command.createFakeContext(gptCommand, {
-				user: context.user,
-				channel: context.channel,
-				platform: context.platform,
-				params: { model: "mistral" },
-				platformSpecificData: null
-			});
-
-			try {
-				const result = await gptCommand.execute(fauxContext, prompt);
-				if (result.reply) {
-					const fixedResult = result.reply.replace("🤖", "");
-					return {
-						success: true,
-						reply: `✨${fishType}✨ ${fixedResult} (30m cooldown${appendix})`
-					};
-				}
-			}
-			catch (e) {
-				const err = (e instanceof Error) ? e : new Error(String(e));
-				await logger.logError("Command", err, {
-					origin: "External",
-					context: {
-						cause: "GPT within $fish"
-					}
-				});
-			}
 		}
 
 		const emote = await getEmote(context, "success");
