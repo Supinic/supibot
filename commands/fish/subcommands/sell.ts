@@ -1,5 +1,5 @@
 import { SupiError } from "supi-core";
-import { COIN_EMOJI, itemTypeDefinitions, getInitialStats, itemTypes, fishEmojis, isFishEmoji } from "./fishing-utils.js";
+import { COIN_EMOJI, itemTypeDefinitions, getInitialStats, itemTypes, catchEmojis, isCatchEmoji } from "./fishing-utils.js";
 import type { FishSubcommandDefinition } from "../index.ts";
 
 /**
@@ -107,10 +107,10 @@ export default {
 				`
 			};
 		}
-		else if (!isFishEmoji(specifier)) {
+		else if (!isCatchEmoji(specifier)) {
 			return {
 				success: false,
-				reply: `You provided an unknown item type! Use one of: ${[...fishEmojis].join("")}`
+				reply: `You provided an unknown item type! Use one of: ${[...catchEmojis].join("")}`
 			};
 		}
 

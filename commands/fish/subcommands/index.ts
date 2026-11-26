@@ -1,4 +1,5 @@
-import { SubcommandCollection, type SubcommandDefinition } from "../../../classes/command.ts";
+import { SubcommandCollection } from "../../../classes/command.ts";
+import type { FishCommandShape, FishSubcommandDefinition } from "../index.ts";
 
 import BuySubcommand from "./buy.js";
 import ConfigSubcommand from "./config.js";
@@ -9,7 +10,7 @@ import ShowSubcommand from "./show.js";
 import StatsSubcommand from "./stats.js";
 import TrapSubcommand from "./trap.js";
 
-const subcommands: SubcommandDefinition[] = [
+const subcommands: FishSubcommandDefinition[] = [
 	BuySubcommand,
 	ConfigSubcommand,
 	FishSubcommand,
@@ -20,4 +21,4 @@ const subcommands: SubcommandDefinition[] = [
 	TrapSubcommand
 ];
 
-export const FishSubcommands = new SubcommandCollection("fish", subcommands);
+export const FishSubcommands = new SubcommandCollection<FishCommandShape>("fish", subcommands);

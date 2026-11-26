@@ -24,7 +24,7 @@ export default {
 		`<code>fail-only</code> → Supibot will react instead of replying, but only for when nothing is caught, or when junk is caught`,
 		`<code>all</code> → Supibot will react instead of replying for all fishing results`
 	],
-	execute: async ({ context }, type, value) => {
+	execute: async ({ context }, type, value?: string) => {
 		if (!type) {
 			return {
 				success: false,
@@ -48,7 +48,7 @@ export default {
 
 		switch (type.toLowerCase()) {
 			case "whisper": {
-				const lower = value.toLowerCase();
+				const lower = value?.toLowerCase();
 				if (lower !== "on" && lower !== "off") {
 					return {
 						success: false,
@@ -62,6 +62,7 @@ export default {
 
 				const string = (lower === "off") ? "no longer" : "now";
 				return {
+					success: true,
 					reply: `I will ${string} whisper people in this channel when they catch junk or nothing, or when they're too early to fish or trap.`
 				};
 			}
@@ -74,7 +75,7 @@ export default {
 					};
 				}
 
-				const lower = value.toLowerCase();
+				const lower = value?.toLowerCase();
 				if (lower !== "none" && lower !== "fail-only" && lower !== "all") {
 					return {
 						success: false,
@@ -87,6 +88,7 @@ export default {
 				await context.channel.setDataProperty("fishConfig", fishConfig);
 
 				return {
+					success: true,
 					reply: discordReactionReplies[lower]
 				};
 			}

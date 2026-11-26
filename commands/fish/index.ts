@@ -1,28 +1,28 @@
-import { declare, type SubcommandDefinition } from "../../classes/command.ts";
+import { declare, type CommandDefinition, type SubcommandDefinition } from "../../classes/command.ts";
 import { FishSubcommands } from "./subcommands/index.ts";
 
-export type FishSubcommandDefinition = SubcommandDefinition<typeof fishCommandDefinition>;
+const FISH_PARAMS = [{ name: "skipStory", type: "boolean" }] as const;
+export type FishCommandShape = CommandDefinition<typeof FISH_PARAMS>;
+export type FishSubcommandDefinition = SubcommandDefinition<FishCommandShape>;
 
-const fishCommandDefinition = declare({
+export default declare({
 	Name: "fish",
 	Aliases: [],
 	Cooldown: 5000,
 	Description: "Go fishing! Supports multiple subcommands - check those out in the full command description.",
 	Flags: ["mention", "pipe"],
-	Params: [
-		{ name: "skipStory", type: "boolean" }
-	],
+	Params: FISH_PARAMS,
 	Whitelist_Response: null,
 	Code: (async function fish (context, ...args) {
 		const [subcommandName, ...rest] = args;
 
 		const subcommand = FishSubcommands.get(subcommandName);
 		if (subcommand) {
-			return await subcommand.execute({ context }, ...rest);
+			return await subcommand.execute.call(this, { context }, ...rest);
 		}
 		else {
 			const defaultSubcommand = FishSubcommands.default;
-			return await defaultSubcommand.execute({ context }, subcommandName, ...rest);
+			return await defaultSubcommand.execute.call(this, { context }, subcommandName, ...rest);
 		}
 	}),
 	Dynamic_Description: (async function () {
@@ -51,5 +51,3 @@ const fishCommandDefinition = declare({
 		];
 	})
 });
-
-export default fishCommandDefinition;

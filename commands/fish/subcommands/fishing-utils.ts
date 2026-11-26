@@ -8,7 +8,7 @@ export type FishingData = {
 	catch: {
 		luckyStreak: number;
 		dryStreak: number;
-		types: Partial<Record<FishingEmoji, number>>;
+		types: Partial<Record<CatchEmoji, number>>;
 		fish: number;
 		junk?: number;
 	};
@@ -103,15 +103,15 @@ export const baitTypes = [
 ];
 
 type CatchType = (typeof itemTypeDefinitions)[number]["name"];
-type CatchItem = {
-	name: FishingEmoji;
+type CatchItem <T extends string = CatchEmoji> = {
+	name: T;
 	sellable: boolean;
 	type: CatchType;
 	price: number;
 	weight: number;
-	size?: boolean;
+	size: boolean;
 };
-type FishCatchItem = CatchItem & { size?: number; };
+type FishCatchItem = CatchItem & { type: "fish"; };
 
 const ITEM_TYPES = [
 	{
@@ -298,12 +298,12 @@ const ITEM_TYPES = [
 		price: 50,
 		weight: 1
 	}
-] as const;
-export const itemTypes: readonly CatchItem[] = ITEM_TYPES;
-type FishingEmoji = (typeof ITEM_TYPES)[number]["name"];
+] as const satisfies readonly CatchItem<string>[];
+type CatchEmoji = (typeof ITEM_TYPES)[number]["name"];
 
-export const fishEmojis = new Set(itemTypes.map(i => i.name));
-export const isFishEmoji = (input: string): input is FishingEmoji => fishEmojis.has(input as FishingEmoji); // @todo fix type cast
+export const itemTypes: readonly CatchItem[] = ITEM_TYPES;
+export const catchEmojis: ReadonlySet<string> = new Set(itemTypes.map(i => i.name));
+export const isCatchEmoji = (input: string): input is CatchEmoji => catchEmojis.has(input);
 
 export const itemTypeDefinitions = [
 	{
@@ -454,7 +454,7 @@ export const rollCatch = (bait: string | null = null): CatchRoll => {
 	}
 };
 
-export const addFish = (fishData: UnsafeFishingData, emoji: FishingEmoji): void => {
+export const addFish = (fishData: UnsafeFishingData, emoji: CatchEmoji): void => {
 	fishData.catch.fish = (fishData.catch.fish ?? 0) + 1;
 	fishData.lifetime.fish = (fishData.lifetime.fish ?? 0) + 1;
 
@@ -462,7 +462,7 @@ export const addFish = (fishData: UnsafeFishingData, emoji: FishingEmoji): void 
 	fishData.catch.types[emoji] = (fishData.catch.types[emoji] ?? 0) + 1;
 };
 
-export const addJunk = (fishData: UnsafeFishingData, emoji: FishingEmoji): void => {
+export const addJunk = (fishData: UnsafeFishingData, emoji: CatchEmoji): void => {
 	fishData.catch.junk = (fishData.catch.junk ?? 0) + 1;
 	fishData.lifetime.junk = (fishData.lifetime.junk ?? 0) + 1;
 

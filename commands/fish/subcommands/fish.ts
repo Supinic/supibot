@@ -92,7 +92,7 @@ export default {
 			};
 		}
 
-		if (fishData.trap?.active === true) {
+		if (fishData.trap?.active === true && fishData.trap.end) {
 			const now = SupiDate.now();
 			if (now > fishData.trap.end) {
 				return {
