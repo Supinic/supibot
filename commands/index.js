@@ -54,7 +54,7 @@ import FindRaidStreamsCommand from "./findraidstreams/index.ts";
 import { FirstChannelFollowerCommand, FirstFollowedChannelCommand } from "./first-followers/index.ts";
 import FirstLineCommand from "./firstline/index.ts";
 import FirstSeenCommand from "./firstseen/index.ts";
-import FishCommand from "./fish/index.js";
+import FishCommand from "./fish/index.ts";
 import FollowAgeCommand from "./followage/index.ts";
 import Formula1Command from "./formula1/index.ts";
 import ForsenCDCommand from "./forsenCD/index.ts";
