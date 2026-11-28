@@ -1,52 +1,29 @@
 import { SupiDate } from "supi-core";
 import { randomInt } from "../../../utils/command-utils.ts";
-import { logger } from "../../../singletons/logger.ts";
 import {
 	baitTypes,
-	COIN_EMOJI,
+	COIN_EMOJI, type FishDiscordReactionType,
 	getCatchMessage,
 	getEmote,
 	getInitialStats,
-	getWeightedCatch
-} from "./fishing-utils.js";
+	getWeightedCatch, type UnsafeFishingData
+} from "./fishing-utils.ts";
+import type Platform from "../../../platforms/template.ts";
+import type { FishSubcommandDefinition } from "../index.ts";
 
-import { checkLimits } from "../../gpt/cache-control.ts";
-
-const gptStyles = ["exciting", "spooky", "smug", "radical", "mysterious", "hilarious", "enchanting", "touching", "intriguing"];
-const createGptPrompt = (executor, resultFish, sizeString) => core.Utils.tag.trim `
-	Write a short, ${core.Utils.randArray(gptStyles)} fishing story
-	about a user named "${executor}"
-	who catches a ${resultFish} in the water and keeps it!
-	${sizeString}
-	Make it very concise - a maximum of 150 characters.
-`;
-
-const formatDelay = (delay) => core.Utils.timeDelta(SupiDate.now() + delay, true);
-
-const useDiscordReactions = (context, config, resultType) => {
-	if (context.platform.Name !== "discord") {
-		return false;
-	}
-	else if (config === "none") {
-		return false;
-	}
-
-	if (resultType === "fail" && (config === "all" || config === "fail-only")) {
-		return true;
-	}
-	else if (resultType === "catch" && config === "all") {
-		return true;
-	}
-
-	return false;
-};
+const formatDelay = (delay: number): string => core.Utils.timeDelta(SupiDate.now() + delay, true);
+const useDiscordReactions = (platform: Platform, config: FishDiscordReactionType, resultType: "catch" | "fail" | "success"): boolean => (
+	platform.name === "discord"
+	&& (config === "all" || (config === "fail-only" && resultType === "fail"))
+);
 
 const successfulFishDelay = 18e5; // 18e5 - 30 min
-const unsuccessfulFishDelay = [30_000, 90_000];
+const unsuccessfulFishDelay = [30_000, 90_000] as const;
 const baitDisplay = baitTypes.map(i => `<code>${i.name}</code> ${i.emoji} (${i.price} coins, 1/${i.roll})`).join(" - ");
 
 export default {
 	name: "fish",
+	title: "Go fishing!",
 	default: true,
 	aliases: [],
 	description: [
@@ -59,30 +36,23 @@ export default {
 		`<code>$fish cricket</code>`,
 		"Buy bait before heading out to fish, to increase your odds.",
 		"The bait is immediately used as you go fishing, and cannot be used later.",
-		`Available bait types: ${baitDisplay}`,
-		"",
-
-		`<code>$fish skipStory:true</code>`,
-		"Does not generate a GPT story about your fishing results, if successful."
+		`Available bait types: ${baitDisplay}`
 	],
 	execute: async ({ context }, ...args) => {
 		let whisperOnFailure = false;
-		let discordReactionType = "none";
+		let discordReactionType: FishDiscordReactionType = "none";
 		if (context.channel) {
 			const fishConfig = await context.channel.getDataProperty("fishConfig") ?? {};
 			whisperOnFailure = Boolean(fishConfig.whisperOnFailure);
 			discordReactionType = fishConfig.discordReactionType ?? "none";
 		}
 
-		/** @type {UserFishData} */
 		const fishData = await context.user.getDataProperty("fishData") ?? getInitialStats();
 		if (fishData.readyTimestamp !== 0 && SupiDate.now() < fishData.readyTimestamp) {
-			if (useDiscordReactions(context, discordReactionType, "fail")) {
+			if (useDiscordReactions(context.platform, discordReactionType, "fail")) {
 				return {
 					success: false,
-					discord: {
-						reactions: ["⏱"]
-					}
+					discord: { reactions: ["⏱"] }
 				};
 			}
 
@@ -95,7 +65,8 @@ export default {
 
 		if (fishData.trap?.active === true) {
 			const now = SupiDate.now();
-			if (now > fishData.trap.end) {
+			const end = fishData.trap.end ?? 0;
+			if (now >= end) {
 				return {
 					success: false,
 					replyWithPrivateMessage: whisperOnFailure,
@@ -178,7 +149,7 @@ export default {
 
 			await context.user.setDataProperty("fishData", fishData);
 
-			if (useDiscordReactions(context, discordReactionType, "fail")) {
+			if (useDiscordReactions(context.platform, discordReactionType, "fail")) {
 				return {
 					discord: { reactions }
 				};
@@ -206,7 +177,8 @@ export default {
 		const caughtFishData = getWeightedCatch("fish");
 		const fishType = caughtFishData.name;
 
-		fishData.catch.fish = (fishData.catch.fish ?? 0) + 1;
+		// @todo remove unsafe-cast when data is ported to be always valid
+		fishData.catch.fish = ((fishData as UnsafeFishingData).catch.fish ?? 0) + 1;
 		fishData.catch.types[fishType] = (fishData.catch.types[fishType] ?? 0) + 1;
 		fishData.lifetime.fish++;
 
@@ -232,45 +204,11 @@ export default {
 
 		await context.user.setDataProperty("fishData", fishData);
 
-		if (useDiscordReactions(context, discordReactionType, "success")) {
+		if (useDiscordReactions(context.platform, discordReactionType, "success")) {
 			return {
-				discord: {
-					reactions: ["🎉", fishType]
-				}
+				success: true,
+				discord: { reactions: ["🎉", fishType] }
 			};
-		}
-
-		const gptLimitResult = await checkLimits(context.user);
-		const gptRoll = randomInt(1, 3);
-
-		if (!context.params.skipStory && sb.Command.get("gpt") && gptRoll === 1 && gptLimitResult.success) {
-			const gptCommand = sb.Command.get("gpt");
-			const prompt = createGptPrompt(context.user.Name, fishType, sizeString);
-			const fauxContext = sb.Command.createFakeContext(gptCommand, {
-				user: context.user,
-				channel: context.channel,
-				platform: context.platform,
-				params: {
-					model: "mistral"
-				}
-			});
-
-			try {
-				const result = await sb.Command.get("gpt").execute(fauxContext, prompt);
-				const fixedResult = result.reply.replace("🤖", "");
-
-				return {
-					reply: `✨${fishType}✨ ${fixedResult} (30m cooldown${appendix})`
-				};
-			}
-			catch (e) {
-				await logger.logError("Command", e, {
-					origin: "External",
-					context: {
-						cause: "GPT within $fish"
-					}
-				});
-			}
 		}
 
 		const emote = await getEmote(context, "success");
@@ -284,4 +222,4 @@ export default {
 			`
 		};
 	}
-};
+} satisfies FishSubcommandDefinition;

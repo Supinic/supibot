@@ -2,6 +2,7 @@ import type { Channel } from "./channel.ts";
 import type { User } from "./user.ts";
 import type { SimpleGenericData } from "../utils/globals.ts";
 import type { Query } from "supi-core";
+import type { FishingData } from "../commands/fish/subcommands/fishing-utils.ts";
 
 export type TwitchLottoFlagName =
 	| "Anime" | "Animal" | "Bait" | "Body-fluids" | "Borderline"
@@ -148,42 +149,7 @@ const userDataSchema = {
 	},
 	developer: "boolean",
 	discordChallengeNotificationSent: "boolean",
-	fishData: {} as {
-		removedFromLeaderboards?: true | null;
-		catch: {
-			luckyStreak: number;
-			dryStreak: number;
-			types: Record<string, number>;
-			fish: number;
-			junk?: number;
-		};
-		readyTimestamp: number;
-		coins: number;
-		trap?: {
-			active: false;
-			start: number;
-			end: number;
-			duration: number;
-		};
-		lifetime: {
-			fish: number;
-			coins: number;
-			sold: number;
-			baitUsed: number;
-			attempts: number;
-			dryStreak: number;
-			luckyStreak: number;
-			maxFishSize: number;
-			maxFishType: string | null;
-			junk?: number | null;
-			trap?: {
-				times: number;
-				timeSpent: number;
-				bestFishCatch: number;
-				cancelled: number;
-			};
-		};
-	},
+	fishData: {} as FishingData,
 	github: {} as {
 		created: number,
 		login: string,

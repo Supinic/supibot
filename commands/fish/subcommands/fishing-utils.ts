@@ -1,7 +1,53 @@
 import { SupiError } from "supi-core";
 import { randomInt } from "../../../utils/command-utils.ts";
+import type { Context } from "../../../classes/command.ts";
+import type User from "../../../classes/user.ts";
 
-const defaultFishingData = Object.freeze({
+export type FishingData = {
+	removedFromLeaderboards?: true | null;
+	catch: {
+		luckyStreak: number;
+		dryStreak: number;
+		types: Partial<Record<CatchEmoji, number>>;
+		fish: number;
+		junk?: number;
+	};
+	readyTimestamp: number;
+	coins: number;
+	trap?: {
+		active?: boolean;
+		start?: number;
+		end?: number;
+		duration?: number;
+	};
+	lifetime: {
+		fish: number;
+		coins: number;
+		sold: number;
+		baitUsed: number;
+		attempts: number;
+		dryStreak: number;
+		luckyStreak: number;
+		maxFishSize: number;
+		maxFishType: string | null;
+		junk?: number | null;
+		trap?: {
+			times: number;
+			timeSpent: number;
+			bestFishCatch: number;
+			cancelled: number;
+		};
+		scrapped?: number;
+	};
+};
+export type UnsafeFishingData = Omit<FishingData, "catch" | "lifetime"> & {
+	catch: Partial<FishingData["catch"]>;
+	lifetime: Partial<FishingData["lifetime"]>;
+};
+
+export type FishDiscordReactionType = "none" | "all" | "fail-only";
+
+const DEFAULT_FISHING_DATA = {
 	catch: {
 		luckyStreak: 0,
 		dryStreak: 0,
@@ -33,7 +79,7 @@ const defaultFishingData = Object.freeze({
 			cancelled: 0
 		}
 	}
-});
+} satisfies FishingData;
 
 export const baitTypes = [
 	{
@@ -56,7 +102,18 @@ export const baitTypes = [
 	}
 ];
 
-export const itemTypes = [
+type CatchType = (typeof itemTypeDefinitions)[number]["name"];
+type CatchItem <T extends string = CatchEmoji> = {
+	name: T;
+	sellable: boolean;
+	type: CatchType;
+	price: number;
+	weight: number;
+	size: boolean;
+};
+type FishCatchItem = CatchItem & { type: "fish"; };
+
+const ITEM_TYPES = [
 	{
 		name: "🥫",
 		sellable: true,
@@ -241,7 +298,12 @@ export const itemTypes = [
 		price: 50,
 		weight: 1
 	}
-];
+] as const satisfies readonly CatchItem<string>[];
+type CatchEmoji = (typeof ITEM_TYPES)[number]["name"];
+
+export const itemTypes: readonly CatchItem[] = ITEM_TYPES;
+export const catchEmojis: ReadonlySet<string> = new Set(itemTypes.map(i => i.name));
+export const isCatchEmoji = (input: string): input is CatchEmoji => catchEmojis.has(input);
 
 export const itemTypeDefinitions = [
 	{
@@ -252,12 +314,9 @@ export const itemTypeDefinitions = [
 		name: "junk",
 		description: "pieces of junk"
 	}
-];
+] as const;
 
-/**
- * @return {UserFishData}
- */
-export const getInitialStats = () => structuredClone(defaultFishingData);
+export const getInitialStats = (): FishingData => structuredClone(DEFAULT_FISHING_DATA);
 
 const failureEmotes = [
 	`PoroSad`,
@@ -311,24 +370,16 @@ const successEmotes = [
 	`Shockisu`
 ];
 
-/**
- * @param context
- * @param {"success"|"failure"} type
- * @return {Promise<string>}
- */
-export const getEmote = async (context, type) => {
+export const getEmote = async (context: Context, type: "success" | "failure"): Promise<string> => {
 	const list = (type === "success") ? successEmotes : failureEmotes;
 	const fallback = (type === "success") ? "😃" : "😔";
 
 	return await context.getBestAvailableEmote(list, fallback, { shuffle: true });
 };
 
-/**
- * Returns a randomly weighted catch item.
- * @param {CatchType} type
- * @return {CatchItem}
- */
-export const getWeightedCatch = (type) => {
+export function getWeightedCatch (type: "junk"): CatchItem;
+export function getWeightedCatch (type: "fish"): FishCatchItem;
+export function getWeightedCatch (type: CatchType): CatchItem {
 	const applicableItems = itemTypes.filter(i => i.type === type);
 	const totalWeight = applicableItems.reduce((acc, cur) => acc + cur.weight, 0);
 
@@ -343,7 +394,7 @@ export const getWeightedCatch = (type) => {
 	}
 
 	throw new Error("Invalid weighted roll result");
-};
+}
 
 const catchMessages = {
 	fish: [],
@@ -357,15 +408,15 @@ const catchMessages = {
 		"Wow! Would you look at that! ...nevermind, it's just junk.",
 		"Your line gets tangled up in some junk."
 	]
-};
+} as const;
 
-export const getCatchMessage = (type) => core.Utils.randArray(catchMessages[type]);
+export const getCatchMessage = (type: CatchType): string => core.Utils.randArray(catchMessages[type]);
 
-/**
- * @param {string|null} [bait]
- * @return {{catch: null, type: string}|{catch: CatchItem, type: string}}
- */
-export const rollCatch = (bait = null) => {
+type CatchRoll =
+	| { catch: CatchItem; type: CatchType; }
+	| { catch: null; type: "nothing"; };
+
+export const rollCatch = (bait: string | null = null): CatchRoll => {
 	let odds = 20;
 	if (bait) {
 		const baitData = baitTypes.find(i => i.emoji === bait || i.name === bait);
@@ -403,7 +454,7 @@ export const rollCatch = (bait = null) => {
 	}
 };
 
-export const addFish = (fishData, emoji) => {
+export const addFish = (fishData: UnsafeFishingData, emoji: CatchEmoji): void => {
 	fishData.catch.fish = (fishData.catch.fish ?? 0) + 1;
 	fishData.lifetime.fish = (fishData.lifetime.fish ?? 0) + 1;
 
@@ -411,7 +462,7 @@ export const addFish = (fishData, emoji) => {
 	fishData.catch.types[emoji] = (fishData.catch.types[emoji] ?? 0) + 1;
 };
 
-export const addJunk = (fishData, emoji) => {
+export const addJunk = (fishData: UnsafeFishingData, emoji: CatchEmoji): void => {
 	fishData.catch.junk = (fishData.catch.junk ?? 0) + 1;
 	fishData.lifetime.junk = (fishData.lifetime.junk ?? 0) + 1;
 
@@ -419,16 +470,16 @@ export const addJunk = (fishData, emoji) => {
 	fishData.catch.types[emoji] = (fishData.catch.types[emoji] ?? 0) + 1;
 };
 
-export const saveData = async (context, data) => {
-	await context.user.setDataProperty("fishData", data);
+export const saveData = async (user: User, data: FishingData): Promise<void> => {
+	await user.setDataProperty("fishData", data);
 };
 
-export const hasFishedBefore = (fishData) => {
+export const hasFishedBefore = (fishData: UnsafeFishingData | null): boolean => {
 	if (!fishData) {
 		return false;
 	}
 
-	const fishAttempts = fishData.lifetime.attempts;
+	const fishAttempts = fishData.lifetime.attempts ?? 0;
 	const trapAttempts = fishData.lifetime.trap?.times ?? 0;
 	return (fishAttempts > 0 || trapAttempts > 0);
 };
@@ -450,55 +501,3 @@ export default {
 	saveData,
 	itemTypes
 };
-
-/**
- * @typedef {"fish"|"junk"} CatchType
- */
-
-/**
- * @typedef {Object} CatchItem
- * @property {string} name
- * @property {boolean} sellable
- * @property {CatchType} type
- * @property {number} price
- * @property {number} weight RNG weighting (not size weighting)
- */
-
-/**
- * @typedef {Object} UserFishData
- * @property {Object} lifetime
- * @property {number} lifetime.fish
- * @property {number} lifetime.junk
- * @property {number} lifetime.coins
- * @property {number} lifetime.sold
- * @property {number} lifetime.scrapped
- * @property {number} lifetime.baitUsed
- * @property {number} lifetime.attempts
- * @property {number} lifetime.maxFishSize
- * @property {string|null} lifetime.maxFishType
- * @property {number} lifetime.dryStreak
- * @property {number} lifetime.luckyStreak
- * @property {Object} lifetime.trap
- * @property {number} lifetime.trap.times
- * @property {number} lifetime.trap.timeSpent (minutes)
- * @property {number} lifetime.trap.bestFishCatch
- * @property {number} lifetime.trap.cancelled
- *
- * @property {Object} catch
- * @property {number} catch.fish
- * @property {number} catch.junk
- * @property {number} catch.dryStreak
- * @property {number} catch.luckyStreak
- * @property {Record<string, number|undefined>} catch.types
- *
- * @property {Object} trap
- * @property {boolean} trap.active
- * @property {number} trap.start
- * @property {number} trap.end
- * @property {number} trap.duration
- *
- * @property {number} readyTimestamp
- * @property {number} coins
- *
- * @property {boolean} [removedFromLeaderboards]
- */

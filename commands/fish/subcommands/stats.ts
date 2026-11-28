@@ -1,8 +1,22 @@
-import { hasFishedBefore } from "./fishing-utils.js";
+import { hasFishedBefore } from "./fishing-utils.ts";
+import type { FishSubcommandDefinition } from "../index.ts";
+
+type StatsData = {
+	Attempts: number;
+	BaitUsed: number;
+	FishCaught: number;
+	JunkCaught: number;
+	FishSold: number;
+	JunkSold: number;
+	TrapsSet: number;
+	WorstDryStreak: number;
+	BestLuckyStreak: number;
+};
 
 export default {
 	name: "stats",
 	aliases: ["statistics"],
+	title: "Fishing statistics",
 	description: [
 		`<code>$fish stats</code>`,
 		"Gives you a brief rundown on your fishing statistics.",
@@ -40,32 +54,39 @@ export default {
 			}
 		}
 
-		const data = await core.Query.getRecordset(rs => rs
-			.select(`SUM(CONVERT(JSON_EXTRACT(Value, '$.lifetime.attempts'), INT)) AS Attempts`)
-			.select(`SUM(CONVERT(JSON_EXTRACT(Value, '$.lifetime.baitUsed'), INT)) AS BaitUsed`)
-			.select(`SUM(CONVERT(JSON_EXTRACT(Value, '$.lifetime.fish'), INT)) AS FishCaught`)
-			.select(`SUM(CONVERT(JSON_EXTRACT(Value, '$.lifetime.junk'), INT)) AS JunkCaught`)
-			.select(`SUM(CONVERT(JSON_EXTRACT(Value, '$.lifetime.sold'), INT)) AS FishSold`)
-			.select(`SUM(CONVERT(JSON_EXTRACT(Value, '$.lifetime.scrapped'), INT)) AS JunkSold`)
-			.select(`SUM(CONVERT(JSON_EXTRACT(Value, '$.lifetime.trap.times'), INT)) AS TrapsSet`)
-			.select(`MAX(CONVERT(JSON_EXTRACT(Value, '$.lifetime.dryStreak'), INT)) AS WorstDryStreak`)
-			.select(`MAX(CONVERT(JSON_EXTRACT(Value, '$.lifetime.luckyStreak'), INT)) AS BestLuckyStreak`)
-			.from("chat_data", "User_Alias_Data")
-			.where("Property = %s", "fishData")
-			.where({ condition: !(targetUserData) }, "JSON_EXTRACT(Value, '$.removedFromLeaderboards') IS NULL")
-			.where({ condition: Boolean(targetUserData) }, "User_Alias = %n", targetUserData?.ID)
-			.single()
-		);
+		const data = await core.Query.getRecordset<StatsData>(rs => {
+			rs.select(`SUM(CONVERT(JSON_EXTRACT(Value, '$.lifetime.attempts'), INT)) AS Attempts`)
+				.select(`SUM(CONVERT(JSON_EXTRACT(Value, '$.lifetime.baitUsed'), INT)) AS BaitUsed`)
+				.select(`SUM(CONVERT(JSON_EXTRACT(Value, '$.lifetime.fish'), INT)) AS FishCaught`)
+				.select(`SUM(CONVERT(JSON_EXTRACT(Value, '$.lifetime.junk'), INT)) AS JunkCaught`)
+				.select(`SUM(CONVERT(JSON_EXTRACT(Value, '$.lifetime.sold'), INT)) AS FishSold`)
+				.select(`SUM(CONVERT(JSON_EXTRACT(Value, '$.lifetime.scrapped'), INT)) AS JunkSold`)
+				.select(`SUM(CONVERT(JSON_EXTRACT(Value, '$.lifetime.trap.times'), INT)) AS TrapsSet`)
+				.select(`MAX(CONVERT(JSON_EXTRACT(Value, '$.lifetime.dryStreak'), INT)) AS WorstDryStreak`)
+				.select(`MAX(CONVERT(JSON_EXTRACT(Value, '$.lifetime.luckyStreak'), INT)) AS BestLuckyStreak`)
+				.from("chat_data", "User_Alias_Data")
+				.where("Property = %s", "fishData")
+				.single();
+
+			if (targetUserData) {
+				rs.where("User_Alias = %n", targetUserData.ID);
+			}
+			else {
+				rs.where("JSON_EXTRACT(Value, '$.removedFromLeaderboards') IS NULL");
+			}
+
+			return rs;
+		});
 
 		let prefix = "Global";
 		let userAmountString = "";
 		let appendix = "";
 		if (targetUserData) {
-			/** @type {UserFishData} */
 			const fishData = await targetUserData.getDataProperty("fishData");
 			const subject = (targetUserData === context.user) ? "You" : "They";
-			if (!hasFishedBefore(fishData)) {
+			if (!fishData || !hasFishedBefore(fishData)) {
 				return {
+					success: true,
 					reply: `${subject} have never gone fishing before.`
 				};
 			}
@@ -77,7 +98,7 @@ export default {
 			}
 		}
 		else {
-			const usersAmount = await core.Query.getRecordset(rs => rs
+			const usersAmount = await core.Query.getRecordset<number>(rs => rs
 				.select("COUNT(User_Alias) AS Amount")
 				.from("chat_data", "User_Alias_Data")
 				.where("Property = %s", "fishData")
@@ -104,7 +125,8 @@ export default {
 		`;
 
 		return {
+			success: true,
 			reply: `${prefix} fishing stats → ${result}`
 		};
 	}
-};
+} satisfies FishSubcommandDefinition;
