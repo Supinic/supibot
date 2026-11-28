@@ -1,31 +1,15 @@
-const hasChannelAdmin = async (context) => {
-	if (!context.channel) {
-		return {
-			success: false,
-			reply: `This setting is not available in private messages!`
-		};
-	}
-
-	const permissions = await context.getUserPermissions();
-	if (permissions.flag === sb.User.permissions.regular) {
-		return {
-			success: false,
-			reply: `You're not allowed to change this setting command here! Only administrators, channel owners and ambassadors can.`
-		};
-	}
-
-	return { success: true };
-};
+import type { FishSubcommandDefinition } from "../index.ts";
 
 const discordReactionReplies = {
 	none: `I will no longer react instead of replying to any kind of fishing.`,
 	"fail-only": `I will now react to messages instead of replying, if there is no catch or junk is caught.`,
 	all: `I will now react to all messages instead of replying to any kind of fishing.`
-};
+} as const;
 
 export default {
 	name: "config",
 	aliases: ["setup"],
+	title: "Fishing configuration in channels",
 	description: [
 		`<code>$fish config whisper on</code>`,
 		`<code>$fish config whisper off</code>`,
@@ -40,22 +24,31 @@ export default {
 		`<code>fail-only</code> → Supibot will react instead of replying, but only for when nothing is caught, or when junk is caught`,
 		`<code>all</code> → Supibot will react instead of replying for all fishing results`
 	],
-	execute: async ({ context }, type, value) => {
+	execute: async ({ context }, type, value?: string) => {
 		if (!type) {
 			return {
 				success: false,
 				reply: `When configuring the $fish command, you must provide a type of setting!`
 			};
 		}
+		if (!context.channel) {
+			return {
+				success: false,
+				reply: `This setting is not available in private messages!`
+			};
+		}
+
+		const permissions = await context.getUserPermissions();
+		if (permissions.flag === sb.User.permissions.regular) {
+			return {
+				success: false,
+				reply: `You're not allowed to change this setting command here! Only administrators, channel owners and ambassadors can.`
+			};
+		}
 
 		switch (type.toLowerCase()) {
 			case "whisper": {
-				const check = await hasChannelAdmin(context);
-				if (!check.success) {
-					return check;
-				}
-
-				const lower = value.toLowerCase();
+				const lower = value?.toLowerCase();
 				if (lower !== "on" && lower !== "off") {
 					return {
 						success: false,
@@ -69,23 +62,20 @@ export default {
 
 				const string = (lower === "off") ? "no longer" : "now";
 				return {
+					success: true,
 					reply: `I will ${string} whisper people in this channel when they catch junk or nothing, or when they're too early to fish or trap.`
 				};
 			}
 
 			case "discord-reactions": {
-				const check = await hasChannelAdmin(context);
-				if (!check.success) {
-					return check;
-				}
-				else if (context.platform.Name !== "discord") {
+				if (context.platform.name !== "discord") {
 					return {
 						success: false,
 						reply: `This setting is only available on Discord!`
 					};
 				}
 
-				const lower = value.toLowerCase();
+				const lower = value?.toLowerCase();
 				if (lower !== "none" && lower !== "fail-only" && lower !== "all") {
 					return {
 						success: false,
@@ -98,6 +88,7 @@ export default {
 				await context.channel.setDataProperty("fishConfig", fishConfig);
 
 				return {
+					success: true,
 					reply: discordReactionReplies[lower]
 				};
 			}
@@ -108,4 +99,4 @@ export default {
 			};
 		}
 	}
-};
+} satisfies FishSubcommandDefinition;

@@ -1,9 +1,19 @@
-import { COIN_EMOJI, getInitialStats, hasFishedBefore, itemTypes, itemTypeDefinitions } from "./fishing-utils.js";
+import { SupiError } from "supi-core";
+import { COIN_EMOJI, getInitialStats, hasFishedBefore, itemTypes, itemTypeDefinitions } from "./fishing-utils.ts";
+import type { FishSubcommandDefinition } from "../index.ts";
+import { typedEntries } from "../../../utils/ts-helpers.ts";
+
 const defaultShowType = itemTypeDefinitions.find(i => i.name === "fish");
+if (!defaultShowType) {
+	throw new SupiError({
+		message: "Assert error: no default fish item type found"
+	});
+}
 
 export default {
 	name: "show",
 	aliases: ["count", "display", "collection"],
+	title: "Show off your collection",
 	description: [
 		`<code>$fish show</code>`,
 		`<code>$fish show fish</code>`,
@@ -31,24 +41,27 @@ export default {
 	],
 	execute: async ({ context }, userOrType, optionalType) => {
 		let catchTypeData = null;
-		let showTypeData = defaultShowType;
+		let showTypeData: { name: "fish" | "junk"; description: string; } = defaultShowType;
 		let targetUserData = context.user;
 
 		if (userOrType) {
-			if (itemTypeDefinitions.some(i => i.name === userOrType)) {
-				showTypeData = itemTypeDefinitions.find(i => i.name === userOrType);
+			const potentialItemType = itemTypeDefinitions.find(i => i.name === userOrType);
+			if (potentialItemType) {
+				showTypeData = potentialItemType;
 			}
 			else {
-				targetUserData = await sb.User.get(userOrType);
-				if (!targetUserData) {
+				const potentialUserData = await sb.User.get(userOrType);
+				if (!potentialUserData) {
 					return {
 						success: false,
 						reply: `No such user exists!`
 					};
 				}
+
+				targetUserData = potentialUserData;
 			}
 
-			if (targetUserData && optionalType) {
+			if (optionalType) {
 				const catchType = itemTypeDefinitions.find(i => i.name === optionalType);
 				if (catchType) {
 					showTypeData = catchType;
@@ -64,7 +77,7 @@ export default {
 				}
 			}
 
-			if (targetUserData.Name === context.platform.Self_Name) {
+			if (targetUserData.Name === context.platform.selfName) {
 				return {
 					success: false,
 					reply: `I can't go fishing, if water splashed around it would damage my circuits! 😨`
@@ -72,7 +85,6 @@ export default {
 			}
 		}
 
-		/** @type {UserFishData} */
 		const fishData = await targetUserData.getDataProperty("fishData") ?? getInitialStats();
 		const [subject, possessive] = (targetUserData === context.user)
 			? ["You", "your"]
@@ -80,6 +92,7 @@ export default {
 
 		if (!hasFishedBefore(fishData)) {
 			return {
+				success: true,
 				reply: `${subject} have never gone fishing before.`
 			};
 		}
@@ -105,6 +118,7 @@ export default {
 			const itemTypeAmount = fishData.catch[showTypeData.name] ?? 0;
 			if (itemTypeAmount <= 0) {
 				return {
+					success: true,
 					reply: core.Utils.tag.trim `
 						${subject} have no ${showTypeData.description} in ${possessive} collection,
 						and ${possessive} purse contains ${fishData.coins}${COIN_EMOJI}.
@@ -113,13 +127,13 @@ export default {
 			}
 
 			const result = [];
-			for (const [itemEmoji, count] of Object.entries(fishData.catch.types)) {
-				if (count <= 0) {
+			for (const [itemEmoji, count] of typedEntries(fishData.catch.types)) {
+				if (!count || count <= 0) {
 					continue;
 				}
 
 				const itemData = itemTypes.find(i => i.name === itemEmoji);
-				if (itemData.type !== showTypeData.name) {
+				if (!itemData || itemData.type !== showTypeData.name) {
 					continue;
 				}
 
@@ -132,6 +146,7 @@ export default {
 			}
 
 			return {
+				success: true,
 				reply: core.Utils.tag.trim `
 					${subject} have ${itemTypeAmount} ${showTypeData.description} in ${possessive} collection.
 					Here they are: ${result.join("")}
@@ -140,4 +155,4 @@ export default {
 			};
 		}
 	}
-};
+} satisfies FishSubcommandDefinition;
