@@ -68,7 +68,7 @@ export default {
 			}
 
 			case "discord-reactions": {
-				if (context.platform.Name !== "discord") {
+				if (context.platform.name !== "discord") {
 					return {
 						success: false,
 						reply: `This setting is only available on Discord!`

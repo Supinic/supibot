@@ -12,23 +12,10 @@ import type Platform from "../../../platforms/template.ts";
 import type { FishSubcommandDefinition } from "../index.ts";
 
 const formatDelay = (delay: number): string => core.Utils.timeDelta(SupiDate.now() + delay, true);
-const useDiscordReactions = (platform: Platform, config: FishDiscordReactionType, resultType: "catch" | "fail" | "success") => {
-	if (platform.name !== "discord") {
-		return false;
-	}
-	else if (config === "none") {
-		return false;
-	}
-
-	if (resultType === "fail" && (config === "all")) {
-		return true;
-	}
-	else if (resultType === "catch" && config === "all") {
-		return true;
-	}
-
-	return false;
-};
+const useDiscordReactions = (platform: Platform, config: FishDiscordReactionType, resultType: "catch" | "fail" | "success"): boolean => (
+	platform.name === "discord"
+	&& (config === "all" || (config === "fail-only" && resultType === "fail"))
+);
 
 const successfulFishDelay = 18e5; // 18e5 - 30 min
 const unsuccessfulFishDelay = [30_000, 90_000] as const;
@@ -49,11 +36,7 @@ export default {
 		`<code>$fish cricket</code>`,
 		"Buy bait before heading out to fish, to increase your odds.",
 		"The bait is immediately used as you go fishing, and cannot be used later.",
-		`Available bait types: ${baitDisplay}`,
-		"",
-
-		`<code>$fish skipStory:true</code>`,
-		"Does not generate a GPT story about your fishing results, if successful."
+		`Available bait types: ${baitDisplay}`
 	],
 	execute: async ({ context }, ...args) => {
 		let whisperOnFailure = false;
@@ -80,9 +63,10 @@ export default {
 			};
 		}
 
-		if (fishData.trap?.active === true && fishData.trap.end) {
+		if (fishData.trap?.active === true) {
 			const now = SupiDate.now();
-			if (now > fishData.trap.end) {
+			const end = fishData.trap.end ?? 0;
+			if (now > end) {
 				return {
 					success: false,
 					replyWithPrivateMessage: whisperOnFailure,

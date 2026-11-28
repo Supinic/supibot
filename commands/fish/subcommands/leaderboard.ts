@@ -1,9 +1,8 @@
 import { itemTypes } from "./fishing-utils.ts";
 import { unping } from "../../../utils/command-utils.ts";
 
-// @todo refactor to FishSubcommandDefinition once `$fish` is being reworked to TS
-import type { SubcommandDefinition as GenericSubcommandDefinition } from "../../../classes/command.ts";
 import type { UserDataPropertyMap } from "../../../classes/custom-data-properties.ts";
+import type { FishSubcommandDefinition } from "../index.ts";
 
 type FishData = UserDataPropertyMap["fishData"];
 type TopResult = { userId: number; value: number };
@@ -214,4 +213,4 @@ export default {
 			reply: messages.join(" ")
 		};
 	}
-} satisfies GenericSubcommandDefinition;
+} satisfies FishSubcommandDefinition;

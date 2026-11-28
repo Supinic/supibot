@@ -228,7 +228,7 @@ describe("$fish", async () => {
 			const updatedData = await baseUser.getDataProperty("fishData");
 			assert.ok(updatedData)
 
-			const { catch: catchData, trap, lifetime } = fishData;
+			const { catch: catchData, trap, lifetime } = updatedData;
 			assert.strictEqual(trap?.active, false);
 			assert.strictEqual(lifetime.trap?.cancelled, 1);
 			assert.strictEqual(lifetime.trap?.times, 0);

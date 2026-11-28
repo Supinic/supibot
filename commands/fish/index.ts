@@ -1,7 +1,7 @@
 import { declare, type CommandDefinition, type SubcommandDefinition } from "../../classes/command.ts";
 import { FishSubcommands } from "./subcommands/index.ts";
 
-const FISH_PARAMS = [{ name: "skipStory", type: "boolean" }] as const;
+const FISH_PARAMS = [] as const;
 export type FishCommandShape = CommandDefinition<typeof FISH_PARAMS>;
 export type FishSubcommandDefinition = SubcommandDefinition<FishCommandShape>;
 
