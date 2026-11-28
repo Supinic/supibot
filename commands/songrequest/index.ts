@@ -412,8 +412,8 @@ export default declare({
 
 		return {
 			reply: core.Utils.tag.trim `
-				Video "${data.name}"${authorString} successfully added to queue with ID ${addResult.id}!
-				It is playing ${when}.
+				Video "${data.name}"${authorString} successfully added to queue with ID ${addResult.id},
+				it is playing ${when}.
 				${seekString}
 				${pauseString}
 				you have ${limits.requests + 1}/${REQUEST_AMOUNT_LIMIT} videos queued,
