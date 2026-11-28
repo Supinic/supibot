@@ -66,7 +66,7 @@ export default {
 		if (fishData.trap?.active === true) {
 			const now = SupiDate.now();
 			const end = fishData.trap.end ?? 0;
-			if (now > end) {
+			if (now >= end) {
 				return {
 					success: false,
 					replyWithPrivateMessage: whisperOnFailure,

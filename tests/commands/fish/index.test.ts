@@ -226,7 +226,7 @@ describe("$fish", async () => {
 			const result2 = await cmd.execute(baseContext, "trap", "cancel");
 			assert.notStrictEqual(result2.success, false);
 			const updatedData = await baseUser.getDataProperty("fishData");
-			assert.ok(updatedData)
+			assert.ok(updatedData);
 
 			const { catch: catchData, trap, lifetime } = updatedData;
 			assert.strictEqual(trap?.active, false);
