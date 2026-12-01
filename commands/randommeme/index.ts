@@ -1,7 +1,16 @@
 import { declare } from "../../classes/command.ts";
 import { getRawRedditPost, getSubreddit, redditConfig } from "./reddit-utils.ts";
+import { SupiDate } from "supi-core";
 
 const repeatedPostsMap = new Map<string, string[]>();
+const timePeriodMap: ReadonlyMap<string, number> = new Map([
+	["hour", 36e5],
+	["day", 864e5],
+	["week", 7 * 864e5],
+	["month", 30 * 864e5],
+	["year", 365 * 864e5]
+]);
+const timePeriods = [...timePeriodMap.keys()];
 
 export default declare({
 	Name: "randommeme",
@@ -16,6 +25,7 @@ export default declare({
 		{ name: "galleryLinks", type: "boolean" },
 		{ name: "ignoreFlair", type: "string" },
 		{ name: "linkOnly", type: "boolean" },
+		{ name: "period", type: "string" },
 		{ name: "rawData", type: "boolean" },
 		{ name: "skipGalleries", type: "boolean" },
 		{ name: "skipVideos", type: "boolean" }
@@ -146,6 +156,26 @@ export default declare({
 				};
 			}
 		}
+		if (context.params.period) {
+			const offset = timePeriodMap.get(context.params.period);
+			if (!offset) {
+				return {
+					success: false,
+					reply: `Invalid period provided! Use one of: ${timePeriods.join(", ")}`
+				};
+			}
+
+			const threshold = new SupiDate().addMilliseconds(-offset).valueOf();
+			validPosts = validPosts.filter(i => i.created > threshold);
+
+			if (validPosts.length === 0) {
+				repeatedPostsMap.delete(repeatedPostKey);
+				return {
+					success: false,
+					reply: `${forumName} ${input} has no posts from the last ${context.params.period}!`
+				};
+			}
+		}
 
 		if (validPosts.length === 0) {
 			return {
@@ -256,6 +286,11 @@ export default declare({
 
 		`<code>${prefix}rm skipVideos:true</code>`,
 		"As before, but all links that are a Reddit video or a YouTube link will be skipped over.",
+		"",
+
+		`<code>${prefix}rm period:(time period)</code>`,
+		`<code>${prefix}rm period:month</code>`,
+		"Filters only posts from the last time period - year, month, week, day, hour.",
 		""
 	]
 });
