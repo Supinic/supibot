@@ -56,7 +56,7 @@
     "title": "GitHub Blog",
     "names": ["github"],
     "item": "post",
-    "url": "https://github.blog/changelog/rss",
+    "url": "https://github.blog/changelog/feed",
     "options": {
       "ignoredCategories": ["copilot"]
     }
