@@ -1,6 +1,5 @@
 import * as assert from "node:assert";
-import { describe, it, beforeEach, afterEach, mock } from "node:test";
-import { Command, type ParameterType } from "../../../classes/command.ts";
+import { describe } from "node:test";
 import { Banphrase } from "../../../classes/banphrase.ts";
 
 describe("Whitespace bypass checking", async () => {
