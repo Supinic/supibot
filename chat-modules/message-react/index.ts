@@ -3,6 +3,18 @@ import { SupiDate } from "supi-core";
 import { defineChatModule } from "../../classes/chat-module.ts";
 
 const DEFAULT_TIMEOUT = 2500;
+const MAX_CAPTURE_RESPONSES = 10;
+
+const applyRegexTemplate = (template: string, match: RegExpMatchArray): string => (
+	template.replace(/\$(\$|[1-9]\d*)/g, (placeholder: string, group: string) => {
+		if (group === "$") {
+			return "$";
+		}
+
+		const index = Number(group);
+		return (index < match.length) ? (match[index] ?? "") : placeholder;
+	})
+);
 
 export default defineChatModule({
 	name: "message-react",
@@ -25,7 +37,8 @@ export default defineChatModule({
 			}),
 			z.object({
 				type: z.literal("regex"),
-				source: z.string()
+				source: z.string(),
+				capture: z.enum(["first", "all"]).optional()
 			})
 		])
 	})),
@@ -57,6 +70,7 @@ export default defineChatModule({
 					continue;
 				}
 
+				let reply = response;
 				if (check.type === "string") {
 					const { string } = check;
 					passed = (ignoreCase)
@@ -79,17 +93,52 @@ export default defineChatModule({
 					}
 				}
 				else {
-					const { source } = check;
-					const regex = core.Utils.parseRegExp(source);
-					if (!regex) {
+					const { source, capture } = check;
+					const sourceRegex = core.Utils.parseRegExp(source);
+					if (!sourceRegex) {
 						continue;
 					}
 
-					passed = regex.test(checkMessage);
+					let flags = sourceRegex.flags;
+					if (ignoreCase && !sourceRegex.ignoreCase) {
+						flags += "i";
+					}
+					if (capture === "all" && !sourceRegex.global) {
+						flags += "g";
+					}
+
+					const regex = new RegExp(sourceRegex.source, flags);
+					if (capture === "all") {
+						const strings = new Set<string>();
+						for (const match of message.matchAll(regex)) {
+							const string = applyRegexTemplate(response, match);
+							if (string) {
+								strings.add(string);
+							}
+							if (strings.size >= MAX_CAPTURE_RESPONSES) {
+								break;
+							}
+						}
+
+						passed = (strings.size > 0);
+						reply = [...strings].join(" ");
+					}
+					else if (capture === "first") {
+						const match = regex.exec(message);
+						if (!match) {
+							continue;
+						}
+
+						reply = applyRegexTemplate(response, match);
+						passed = (reply.length > 0);
+					}
+					else {
+						passed = regex.test(message);
+					}
 				}
 
 				if (passed) {
-					void channel.send(response);
+					void channel.send(reply);
 					state.timeout[i] = now + timeout;
 				}
 			}
