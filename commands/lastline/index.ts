@@ -1,6 +1,8 @@
 import { declare } from "../../classes/command.ts";
 import type { SupiDate } from "supi-core";
 
+const refusedBanReasons = new Set(["TOS_TEMPORARY", "TOS_INDEFINITE"]);
+
 export default declare({
 	Name: "lastline",
 	Aliases: ["ll", "lastmessage", "lm"],
@@ -62,6 +64,17 @@ export default declare({
 				success: false,
 				reply: "That user has not said anything in this channel!"
 			};
+		}
+
+		if (targetUser.Twitch_ID && platform.name === "twitch") {
+			const twitch = sb.Platform.getAsserted("twitch");
+			const banInfo = await twitch.getUserBanInfo(targetUser.Twitch_ID);
+			if (banInfo.banned && refusedBanReasons.has(banInfo.reason)) {
+				return {
+					success: false,
+					reply: "You cannot check that user's last line, as they're currently banned on Twitch!"
+				};
+			}
 		}
 
 		if (context.params.textOnly) {

@@ -37,7 +37,7 @@ import TwitchUtils, {
 import type { Channel } from "../classes/channel.ts";
 import type { User } from "../classes/user.ts";
 import type { Emote, ThirdPartyEmote } from "../utils/globals.ts";
-import type { TwitchSubscriberData } from "../utils/schemas.ts";
+import { ivrUserDataSchema, type TwitchBanReason, type TwitchSubscriberData } from "../utils/schemas.ts";
 
 // Reference: https://github.com/SevenTV/API/blob/master/data/model/emote.model.go#L68
 // Flag name: EmoteFlagsZeroWidth
@@ -251,6 +251,8 @@ type ConnectOptions = {
 	url?: string;
 	skipSubscriptions?: boolean;
 };
+
+type TwitchBanInfo = { banned: false } | { banned: true; reason: TwitchBanReason };
 
 const modeSchema = z.object({
 	queueSize: z.int().positive().optional(),
@@ -1602,6 +1604,25 @@ export class TwitchPlatform extends Platform<TwitchConfig, "twitch"> {
 			TwitchUtils.createChannelOnlineSubscription(channelId),
 			TwitchUtils.createChannelOfflineSubscription(channelId)
 		]);
+	}
+
+	async getUserBanInfo (userId: string): Promise<TwitchBanInfo> {
+		const response = await core.Got.get("IVR")({
+			url: "v2/twitch/user",
+			searchParams: {
+				id: userId
+			}
+		});
+
+		const userInfo = ivrUserDataSchema.parse(response.body).at(0);
+		if (!userInfo?.banned) {
+			return { banned: false };
+		}
+
+		return {
+			banned: true,
+			reason: userInfo.banReason
+		};
 	}
 
 	#pingWebsocket () {

@@ -195,16 +195,18 @@ const RegularIvrUserDataSchema = BaseIvrUserDataSchema.extend({
 	banned: z.literal(false)
 });
 
+const twitchBanReasonShape = z.union([
+	z.literal("TOS_INDEFINITE"),
+	z.literal("TOS_TEMPORARY"),
+	z.literal("DMCA"),
+	z.literal("DEACTIVATED")
+]);
 const BannedIvrUserDataSchema = BaseIvrUserDataSchema.extend({
 	emotePrefix: z.string().nullish(),
 	banned: z.literal(true),
-	banReason: z.union([
-		z.literal("TOS_INDEFINITE"),
-		z.literal("TOS_TEMPORARY"),
-		z.literal("DMCA"),
-		z.literal("DEACTIVATED")
-	])
+	banReason: twitchBanReasonShape
 });
+export type TwitchBanReason = z.infer<typeof twitchBanReasonShape>;
 
 export const ivrUserDataSchema = z.array(
 	z.union([RegularIvrUserDataSchema, BannedIvrUserDataSchema])

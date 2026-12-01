@@ -1,8 +1,7 @@
 import { type SupiDate, SupiError } from "supi-core";
 import { declare } from "../../classes/command.ts";
-import { ivrUserDataSchema } from "../../utils/schemas.ts";
 
-const omittedBanReasons = new Set(["TOS_TEMPORARY", "TOS_INDEFINITE"]);
+const refusedBanReasons = new Set(["TOS_TEMPORARY", "TOS_INDEFINITE"]);
 
 export default declare({
 	Name: "stalk",
@@ -72,20 +71,10 @@ export default declare({
 			});
 		}
 
-		// Automated protection of the bot from being banned:
-		// Do not allow stalking of banned Twitch users in Twitch channels - available in Twitch whispers and other platforms.
-		if (targetUser.Twitch_ID && context.platform.Name === "twitch" && context.channel && stalkChannelData.Platform.Name === "twitch") {
-			const response = await core.Got.get("IVR")({
-				url: "v2/twitch/user",
-				searchParams: {
-					id: targetUser.Twitch_ID
-				}
-			});
-
-			// Only refuse to send the message if the ban type ("reason") is a TOS violation.
-			// Memo: possibly also refuse to send when type is `DEACTIVATED`?
-			const userInfo = ivrUserDataSchema.parse(response.body).at(0);
-			if (userInfo && userInfo.banned && omittedBanReasons.has(userInfo.banReason)) {
+		if (targetUser.Twitch_ID && context.platform.name === "twitch" && context.channel && stalkChannelData.Platform.name === "twitch") {
+			const twitch = sb.Platform.getAsserted("twitch");
+			const banInfo = await twitch.getUserBanInfo(targetUser.Twitch_ID);
+			if (banInfo.banned && refusedBanReasons.has(banInfo.reason)) {
 				return {
 					success: false,
 					reply: "You cannot stalk that user as they're currently banned on Twitch!"
