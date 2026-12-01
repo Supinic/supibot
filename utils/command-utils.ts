@@ -208,7 +208,7 @@ export const uploadToKappaLol = async (fileData: Buffer, options: UploadOptions 
 	const response = await core.Got.get("GenericAPI")({
 		method: "POST",
 		throwHttpErrors: false,
-		url: "https://kappa.lol/api/upload",
+		url: "https://kappalol.com/api/upload",
 		responseType: "text",
 		body: formData,
 		retry: {
