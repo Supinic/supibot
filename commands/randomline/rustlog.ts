@@ -188,7 +188,8 @@ export const fetchRandomUserLine = async function (channelId: string, userId: st
 		}
 	});
 
-	if (response.statusCode === 403) {
+	if (response.statusCode === 403 && response.headers.server !== "cloudflare") {
+		// Rustlog 403 only, Cloudflare also issues a 403 when the "Sorry, you have been blocked" page is shown
 		return {
 			success: false,
 			reply: "This user has opted out of having their messages logged via the Rustlog third party service!"
