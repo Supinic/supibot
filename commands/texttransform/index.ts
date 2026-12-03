@@ -74,22 +74,29 @@ export default declare({
 	},
 	Dynamic_Description: (prefix) => {
 		const examples = sortedDefinitions.map(definition => {
-			const transformedMessage = definition.data(LOREM_IPSUM);
+			const {
+				aliases,
+				data,
+				descriptionParameter,
+				description = "(no description)",
+				name
+			} = definition;
+
+			const transformedMessage = (descriptionParameter)
+				? data([descriptionParameter, LOREM_IPSUM].join(" "))
+				: data(LOREM_IPSUM);
+
 			if (typeof transformedMessage !== "string") {
 				throw new SupiError({
-					message: `Assert error: Text transform ${definition.name} cannot process a Lorem Ipsum`
+					message: `Assert error: Text transform "${name}" cannot process a Lorem Ipsum`
 				});
 			}
 
-			const description = definition.description ?? "(no description)";
-			const aliases = (definition.aliases.length === 0)
-				? ""
-				: ` (${definition.aliases.join(", ")})`;
-
+			const aliasString = (aliases.length === 0) ? "" : ` (${aliases.join(", ")})`;
 			const reversible = (definition.type === "map" || definition.reverseData) ? "Yes" : "No";
 			return core.Utils.tag.trim `
 				<li>
-					<code>${definition.name}${aliases}</code>
+					<code>${name}${aliasString}</code>
 					<ul>
 						<li>Reversible: ${reversible}</li>
 						<li>${description}</li>

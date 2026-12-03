@@ -44,6 +44,7 @@ type TextTransformDefinition = {
 	aliases: string[];
 	data: (message: string) => string | ResultFailure;
 	reverseData?: (message: string) => string | ResultFailure;
+	descriptionParameter?: string;
 };
 
 const MAX_TEXTCODE_WORD_LENGTH = 16;
@@ -487,6 +488,7 @@ const definitions: TextTransformDefinition[] = [
 		type: "method",
 		aliases: ["tc"],
 		description: "Transforms your input into a list of text-coded words, based on GaZaTu's ForsenCode protocol.",
+		descriptionParameter: "testing",
 		data: (string) => {
 			const [codeword, ...rest] = string.split(" ");
 			if (codeword.length > MAX_TEXTCODE_WORD_LENGTH) {
