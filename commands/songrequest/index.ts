@@ -416,8 +416,8 @@ export default declare({
 				it is playing ${when}.
 				${seekString}
 				${pauseString}
-				you have ${limits.requests + 1}/${REQUEST_AMOUNT_LIMIT} videos queued,
-				for a duration of ${Math.round(limits.totalTime + segmentLength)} seconds
+				You have ${limits.requests + 1}/${REQUEST_AMOUNT_LIMIT} videos queued,
+				totalling ${Math.round(limits.totalTime + segmentLength)} seconds of runtime.
 			`
 		};
 	}),
