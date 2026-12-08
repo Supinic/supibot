@@ -42,6 +42,7 @@ const messageSchema = z.object({
 		username: z.string()
 	})).min(1)
 });
+const USER_OPT_OUT = "The requested user has opted out of being logged";
 
 const channelInstanceMap: Map<string, string> = new Map();
 const getChannelLoggingInstances = async function () {
@@ -188,11 +189,12 @@ export const fetchRandomUserLine = async function (channelId: string, userId: st
 		}
 	});
 
-	if (response.statusCode === 403 && response.headers.server !== "cloudflare") {
-		// Rustlog 403 only, Cloudflare also issues a 403 when the "Sorry, you have been blocked" page is shown
+	if (response.statusCode === 403) {
 		return {
 			success: false,
-			reply: "This user has opted out of having their messages logged via the Rustlog third party service!"
+			reply: (response.body === USER_OPT_OUT)
+				? "This user has opted out of having their messages logged via the Rustlog third party service!"
+				: `The channel logs are not available at the moment (status code ${response.statusCode})! Try again later.`
 		};
 	}
 	else if (response.statusCode === 404) {
