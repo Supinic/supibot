@@ -23,6 +23,14 @@ const shortenSchema = z.object({
 		shorturlalt: z.string()
 	})
 });
+const randomSchema = z.object({
+	query: z.object({
+		random: z.array(z.object({
+			id: z.int(),
+			title: z.string()
+		})).min(1)
+	})
+});
 
 export default declare({
 	Name: "wiki",
@@ -45,42 +53,45 @@ export default declare({
 		}
 
 		const languageCode = context.params.lang?.iso6391 ?? "en";
-		let query = args.join(" ");
+		const query = args.join(" ");
+		let articleTitle: string;
 
 		if (query.toLowerCase() === "random") {
-			const response = await core.Got.get("FakeAgent")({
-				url: `https://${languageCode}.wikipedia.org/wiki/Special:Random`,
-				responseType: "text"
+			const randomResponse = await core.Got.get("GenericAPI")({
+				url: `https://${languageCode}.wikipedia.org/w/api.php`,
+				searchParams: {
+					format: "json",
+					action: "query",
+					list: "random",
+					rnlimit: "1",
+					rnnamespace: "0"
+				}
 			});
 
-			if (!response.url) {
+			const data = randomSchema.parse(randomResponse.body).query.random;
+			articleTitle = data[0].title;
+		}
+		else {
+			const searchResponse = await core.Got.get("GenericAPI")({
+				url: `https://${languageCode}.wikipedia.org/w/api.php`,
+				searchParams: {
+					format: "json",
+					action: "opensearch",
+					limit: "10",
+					profile: "fuzzy",
+					search: query
+				}
+			});
+
+			const searchData = searchSchema.parse(searchResponse.body);
+			if (searchData[1].length === 0) {
 				return {
 					success: false,
-					reply: `Could not find any random articles!`
+					reply: "No Wiki articles found for your query!"
 				};
 			}
 
-			const blobs = response.url.split("wiki/");
-			query = blobs[1];
-		}
-
-		const searchResponse = await core.Got.get("GenericAPI")({
-			url: `https://${languageCode}.wikipedia.org/w/api.php`,
-			searchParams: {
-				format: "json",
-				action: "opensearch",
-				limit: "10",
-				profile: "fuzzy",
-				search: query
-			}
-		});
-
-		const searchData = searchSchema.parse(searchResponse.body);
-		if (searchData[1].length === 0) {
-			return {
-				success: false,
-				reply: "No Wiki articles found for your query!"
-			};
+			articleTitle = searchData[1][0];
 		}
 
 		const response = await core.Got.get("GenericAPI")({
@@ -92,7 +103,7 @@ export default declare({
 				redirects: "1",
 				exintro: "0",
 				explaintext: "0",
-				titles: searchData[1][0]
+				titles: articleTitle
 			}
 		});
 
