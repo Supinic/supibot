@@ -1,32 +1,35 @@
 import { CronJob } from "cron";
-import cryptoGamePriceUpdate from "./update-prices-cron.js";
+import { type CommandDefinition, declare, type SubcommandDefinition } from "../../classes/command.ts";
 import {
-	availableCommands,
 	baseAsset,
 	checkPortfolioAsset,
 	createConvertTransaction,
 	getPortfolioData,
 	parseArguments,
-	updatePortfolioAsset
-} from "./game.js";
+	type CryptoGamePortfolio
+} from "./game.ts";
 
-export default {
+let updateCronJob: CronJob;
+
+const CRYPTOGAME_PARAMS = [] as const;
+export type CryptoGameExtraState = { portfolio: CryptoGamePortfolio | null };
+export type CryptoGameCommandShape = CommandDefinition<typeof CRYPTOGAME_PARAMS>;
+export type CryptoGameSubcommandDefinition = SubcommandDefinition<CryptoGameCommandShape, CryptoGameExtraState>;
+
+export default declare({
 	Name: "cryptogame",
 	Aliases: ["cg"],
 	Author: "supinic",
 	Cooldown: 5000,
 	Description: "Crypto game command! Receive the equivalent of €1000 on your \"portfolio\" and invest them into various currencies and assets to see how well you can increase your worth. Who shall become the best investor Supibot-land has ever known?",
-	Flags: ["mention","non-nullable","pipe"],
-	Params: [],
+	Flags: ["mention", "non-nullable", "pipe"],
+	Params: CRYPTOGAME_PARAMS,
 	Whitelist_Response: null,
-	initialize: function () {
-		this.data.updateCronJob = new CronJob("0 0 * * * *", () => cryptoGamePriceUpdate());
-		this.data.updateCronJob.start();
+	initialize: () => {
+		updateCronJob = new CronJob("0 0 * * * *", () => cryptoGamePriceUpdate());
+		updateCronJob.start();
 	},
-	destroy: function () {
-		this.data.updateCronJob.stop();
-		this.data.updateCronJob = null;
-	},
+	destroy: () => void updateCronJob.stop(),
 	Code: async function cryptoGame (context, command, ...args) {
 		command = command?.toLowerCase();
 
@@ -39,37 +42,6 @@ export default {
 
 		const portfolioData = await getPortfolioData(context.user.ID);
 		switch (command) {
-			case "register": {
-				if (portfolioData) {
-					return {
-						success: false,
-						reply: "You already registered for a portfolio!"
-					};
-				}
-
-				const portfolioRow = await core.Query.getRow("crypto_game", "Portfolio");
-				portfolioRow.values.Owner = context.user.ID;
-
-				// @todo with proper row-loading in Query.Row with MariaDB 10.5+ - remove skipLoad,
-				// and then re-fetch of new Portfolio ID
-				await portfolioRow.save({ skipLoad: true });
-
-				const portfolioID = await core.Query.getRecordset(rs => rs
-					.select("ID")
-					.from("crypto_game", "Portfolio")
-					.where("Owner = %n", context.user.ID)
-					.where("Active = %b", true)
-					.limit(1)
-					.single()
-					.flat("ID")
-				);
-
-				await updatePortfolioAsset(portfolioID, baseAsset, 1000);
-				return {
-					reply: `Your portfolio was established. You now have the equivalent of 1000 EUR at your disposal to invest.`
-				};
-			}
-
 			case "average": {
 				const average = await core.Query.getRecordset(rs => rs
 					.select("AVG(crypto_game.GET_PORTFOLIO_TOTAL_PRICE(Portfolio.ID)) AS Average")
@@ -251,7 +223,7 @@ export default {
 			}
 		}
 	},
-	Dynamic_Description: async (prefix) => [
+	Dynamic_Description: (prefix) => [
 		`<h4>The Crypto Game</h4>`,
 		"Register your portfolio, receive some fake cash, invest it to various currencies and assets!",
 		"Who will be the one to profit, or crash the most?",
@@ -319,4 +291,4 @@ export default {
 		`You can check it here: <a href="/crypto-game/portfolio/list">List</a>`,
 		""
 	]
-};
+});

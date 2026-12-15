@@ -1,7 +1,6 @@
 import * as z from "zod";
 import { SupiDate, SupiError } from "supi-core";
 import type { ResultFailure } from "../../classes/command.ts";
-import price from "../osrs/subcommands/price.ts";
 
 type AssetDefinition = { code: string; price: number };
 export const baseAsset = { code: "EUR", price: 1 } as const satisfies AssetDefinition;
@@ -22,11 +21,44 @@ const getAssetData = async (code: string): Promise<AssetDefinition | null> => {
 	return data ?? null;
 };
 
+type AssetRow = {
+	Code: string;
+	Name: string;
+	Type: "Currency" | "Cryptocurrency" | "Stock" | "Physical";
+	Price: number;
+	Baseline: boolean;
+	Last_Update: SupiDate;
+};
+type PortfolioAssetRow = {
+	Portfolio: string;
+	Asset: string;
+	Amount: number;
+};
+type TransactionRow = {
+	UUID: bigint;
+	Source_Portfolio: string;
+	Source_Asset: string;
+	Source_Amount: number;
+	Exchange_Rate: number | null;
+	Target_Portfolio: string;
+	Target_Asset: string;
+	Target_Amount: number;
+	Transferred: SupiDate;
+};
+export type CryptoGamePortfolioRow = {
+	ID: string;
+	Owner: number;
+	Created: SupiDate;
+	Changed: SupiDate | null;
+	Active: boolean;
+};
+
 type PortfolioAsset = { code: string; amount: number };
-type Portfolio = { ID: number; assets: PortfolioAsset[]; };
+type Portfolio = { ID: string; assets: PortfolioAsset[]; };
+export type CryptoGamePortfolio = Portfolio;
 
 export const getPortfolioData = async (identifier: string | number): Promise<Portfolio | null> => {
-	const portfolioID = await core.Query.getRecordset<number | undefined>(rs => {
+	const portfolioID = await core.Query.getRecordset<string | undefined>(rs => {
 		rs.select("ID")
 			.from("crypto_game", "Portfolio")
 			.where("Active = %b", true)
@@ -121,9 +153,9 @@ export const checkPortfolioAsset = (portfolioData: Portfolio, assetData: AssetDe
 	}
 };
 
-export const updatePortfolioAsset = async (portfolioInput: Portfolio | string, assetData: AssetDefinition, amount: number) => {
+export const updatePortfolioAsset = async (portfolioInput: Portfolio | string | number, assetData: AssetDefinition, amount: number) => {
 	let portfolioData;
-	if (typeof portfolioInput === "string") {
+	if (typeof portfolioInput === "string" || typeof portfolioInput	=== "number") {
 		const portfolio = await getPortfolioData(portfolioInput);
 		if (!portfolio) {
 			throw new SupiError({
@@ -145,7 +177,7 @@ export const updatePortfolioAsset = async (portfolioInput: Portfolio | string, a
 			});
 		}
 
-		const row = await core.Query.getRow("crypto_game", "Portfolio_Asset");
+		const row = await core.Query.getRow<PortfolioAssetRow>("crypto_game", "Portfolio_Asset");
 		row.setValues({
 			Portfolio: portfolioData.ID,
 			Asset: assetData.code,
@@ -179,7 +211,7 @@ export const createTransferTransaction = async (
 	assetData: AssetDefinition,
 	amount: number
 ): Promise<void> => {
-	const row = await core.Query.getRow("crypto_game", "Transaction");
+	const row = await core.Query.getRow<TransactionRow>("crypto_game", "Transaction");
 	row.setValues({
 		Source_Portfolio: sourcePortfolio.ID,
 		Source_Asset: assetData.code,
@@ -218,7 +250,7 @@ export const createConvertTransaction = async (
 		sourceAmount = checkAmount;
 	}
 
-	const row = await core.Query.getRow("crypto_game", "Transaction");
+	const row = await core.Query.getRow<TransactionRow>("crypto_game", "Transaction");
 	row.setValues({
 		Source_Portfolio: portfolioData.ID,
 		Source_Asset: sourceAsset.code,
@@ -245,7 +277,7 @@ export const createConvertTransaction = async (
 const IGNORED_ASSETS = new Set(["VEF"]);
 
 const saveAssetPrice = async (code: string, price: number): Promise<void> => {
-	const row = await core.Query.getRow("crypto_game", "Asset");
+	const row = await core.Query.getRow<AssetRow>("crypto_game", "Asset");
 
 	await row.load(code.toUpperCase(), true);
 	if (!row.loaded) {
@@ -253,7 +285,7 @@ const saveAssetPrice = async (code: string, price: number): Promise<void> => {
 	}
 
 	row.values.Price = core.Utils.round(price, 9, { direction: "round" });
-	row.values.Last_Update = SupiDate.now();
+	row.values.Last_Update = new SupiDate();
 
 	await row.save({ skipLoad: true });
 };
