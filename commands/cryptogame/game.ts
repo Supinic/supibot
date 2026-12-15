@@ -3,7 +3,7 @@ import { SupiDate, SupiError } from "supi-core";
 import type { ResultFailure } from "../../classes/command.ts";
 
 type AssetDefinition = { code: string; price: number };
-export const baseAsset = { code: "EUR", price: 1 } as const satisfies AssetDefinition;
+export const baseAsset = { code: "EUR", price: 1 } satisfies AssetDefinition;
 
 const precisionRound = (num: number, precision: number, direction: "ceil" | "floor" | "round" | "trunc") => (
 	Number(core.Utils.round(num, precision, { direction }).toPrecision(precision + 1))
