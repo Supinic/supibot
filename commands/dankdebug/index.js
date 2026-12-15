@@ -1,4 +1,5 @@
 import { VM } from "vm2";
+import { SupiError } from "supi-core";
 import { logger } from "../../singletons/logger.ts";
 import { postToHastebin } from "../../utils/command-utils.ts";
 import preventTomfoolery from "./anti-tomfoolery.js";
@@ -22,6 +23,19 @@ const executeScriptVm = (script, options) => {
 	});
 
 	return vm.run(script);
+};
+// const serializeBigintWise = (key: string, value: unknown): unknown => {
+const serializeBigintWise = (key, value) => {
+	if (typeof value === "bigint") {
+		const equivalent = Math.abs(Number(value));
+		if (equivalent > Number.MAX_SAFE_INTEGER) {
+			throw new SupiError({ message: "Your result contains a BigInt too large to serialize" });
+		}
+
+		return Number(value);
+	}
+
+	return value;
 };
 
 export default {
@@ -210,20 +224,26 @@ export default {
 		if (result && typeof result === "object") {
 			try {
 				return {
-					reply: JSON.stringify(result, null, 1)
+					success: true,
+					reply: JSON.stringify(result, (key, value) => serializeBigintWise(key, value), 1)
 				};
 			}
 			catch (e) {
 				console.warn(e);
+				const postfix = (e instanceof SupiError)
+					? `: ${e.message}`
+					: "!";
+
 				return {
 					success: false,
-					reply: "Your execution's return value cannot be serialized!"
+					reply: `Your execution's return value cannot be serialized${postfix}`
 				};
 			}
 		}
 		else {
 			return {
 				cooldown,
+				success: true,
 				reply: String(result)
 			};
 		}
