@@ -5,8 +5,9 @@ export default {
 	name: "register",
 	aliases: [],
 	title: "Register your portfolio",
-	description: [
-		// todo
+	getDescription: (prefix) => [
+		`<code>${prefix}cg register</code>`,
+		"Registers you for the game, establishing your portfolio with 1000 EUR."
 	],
 	execute: async ({ context, portfolio }) => {
 		if (portfolio) {

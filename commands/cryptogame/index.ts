@@ -42,20 +42,6 @@ export default declare({
 
 		const portfolioData = await getPortfolioData(context.user.ID);
 		switch (command) {
-			case "average": {
-				const average = await core.Query.getRecordset(rs => rs
-					.select("AVG(crypto_game.GET_PORTFOLIO_TOTAL_PRICE(Portfolio.ID)) AS Average")
-					.from("crypto_game", "Portfolio")
-					.where("Active = %b", true)
-					.single()
-					.flat("Average")
-				);
-
-				return {
-					reply: `The current average portfolio value is €${core.Utils.round(average, 3)}`
-				};
-			}
-
 			case "assets":
 			case "prices": {
 				return {
@@ -239,11 +225,6 @@ export default declare({
 		"",
 
 		"<h5>Main sub-commands</h5>",
-
-		`<code>${prefix}cg register</code>`,
-		"Registers you for the game, establishing your portfolio with 1000 EUR.",
-		"",
-
 		`<code>${prefix}cg buy (amount) (asset)</code>`,
 		`<code>${prefix}cg buy 1 BTC</code>`,
 		"Exchanges an equivalent amount of euros for however many of another asset you selected.",
@@ -265,10 +246,6 @@ export default declare({
 		"",
 
 		"<h5>Supplementary sub-commands</h5>",
-
-		`<code>${prefix}cg average</code>`,
-		`Fetches the average portfolio value.`,
-		"",
 
 		`<code>${prefix}cg check</code>`,
 		`<code>${prefix}cg check (user)</code>`,
