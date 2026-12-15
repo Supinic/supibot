@@ -1,5 +1,7 @@
-import { SupiError } from "supi-core";
+import * as z from "zod";
+import { SupiDate, SupiError } from "supi-core";
 import type { ResultFailure } from "../../classes/command.ts";
+import price from "../osrs/subcommands/price.ts";
 
 type AssetDefinition = { code: string; price: number };
 export const baseAsset = { code: "EUR", price: 1 } as const satisfies AssetDefinition;
@@ -238,4 +240,91 @@ export const createConvertTransaction = async (
 		sourceAmount,
 		targetAmount
 	};
+};
+
+const IGNORED_ASSETS = new Set(["VEF"]);
+
+const saveAssetPrice = async (code: string, price: number): Promise<void> => {
+	const row = await core.Query.getRow("crypto_game", "Asset");
+
+	await row.load(code.toUpperCase(), true);
+	if (!row.loaded) {
+		row.values.Code = code.toUpperCase();
+	}
+
+	row.values.Price = core.Utils.round(price, 9, { direction: "round" });
+	row.values.Last_Update = SupiDate.now();
+
+	await row.save({ skipLoad: true });
+};
+
+const fixerSchema = z.object({
+	rates: z.record(z.string(), z.number().positive())
+});
+export const updateForexPrices = async () => {
+	if (!process.env.API_FIXER_IO) {
+		return;
+	}
+
+	const response = await core.Got.get("GenericAPI")({
+		url: "https://data.fixer.io/api/latest",
+		searchParams: {
+			access_key: process.env.API_FIXER_IO
+		}
+	});
+
+	const { rates } = fixerSchema.parse(response.body);
+	const promises = Object.entries(rates).map(async ([code, price]) => {
+		if (IGNORED_ASSETS.has(code.toUpperCase())) {
+			return;
+		}
+
+		return saveAssetPrice(code, price);
+	});
+
+	await Promise.all(promises);
+};
+
+const coinGeckoSchema = z.record(z.string(), z.object({
+	eur: z.number().positive()
+}));
+export const updateCryptoPrices = async () => {
+	if (!process.env.API_CRYPTO_GECKO) {
+		return;
+	}
+
+	const response = await core.Got.get("GenericAPI")({
+		url: "https://api.coingecko.com/api/v3/simple/price",
+		searchParams: {
+			vs_currencies: "EUR",
+			symbols: "BTC,XRP,DOGE,ETH,BCH,LTC,EOS,XLM,BNB,USDT,DOT,ADA,LINK,XMR,SHIB"
+		},
+		headers: {
+			"x-cg-demo-api-key": process.env.API_CRYPTO_GECKO
+		}
+	});
+
+	const prices = coinGeckoSchema.parse(response.body);
+	const promises = Object.entries(prices).map(async ([code, obj]) => saveAssetPrice(code, obj.eur));
+
+	await Promise.all(promises);
+};
+
+const swissQuoteSchema = z.array(z.object({
+	spreadProfilePrices: z.array(z.object({
+		bid: z.number().positive()
+	})).min(1)
+})).min(1);
+export const updatePreciousMetalPrices = async () => {
+	const silverResponse = await core.Got.get("GenericAPI")({
+		url: "https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAG/EUR"
+	});
+	const silverData = swissQuoteSchema.parse(silverResponse.body);
+	await saveAssetPrice("XAG", silverData[0].spreadProfilePrices[0].bid);
+
+	const goldResponse = await core.Got.get("GenericAPI")({
+		url: "https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/EUR"
+	});
+	const goldData = swissQuoteSchema.parse(goldResponse.body);
+	await saveAssetPrice("XAU", goldData[0].spreadProfilePrices[0].bid);
 };
