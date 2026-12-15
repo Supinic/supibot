@@ -315,6 +315,26 @@ export const fetchNextRaceDetail = async () => {
 	const { year } = new SupiDate();
 	const race = await fetchRace(year, "current");
 	if (!race) {
+		const scrapeResponse = await core.Got.get("FakeAgent")({
+			url: "https://f1calendar.com",
+			responseType: "text"
+		});
+
+		if (scrapeResponse.ok) {
+			const $ = core.Utils.cheerio(scrapeResponse.body);
+			const row = $("table#events-table tbody tr")[1];
+			const raceName = $("span", $("td", row)[1]).text();
+			const cell = $("td", row)[2];
+			const day = $(cell).text();
+
+			const season = year + 1;
+			const date = new SupiDate(`${day} ${season}`);
+			return {
+				success: true,
+				reply: `This year's season is over. The ${season} season begins with ${raceName} ${core.Utils.timeDelta(date)}.`
+			};
+		}
+
 		return {
 			success: false,
 			reply: `No next F1 race is currently scheduled!`
