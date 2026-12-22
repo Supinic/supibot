@@ -542,6 +542,25 @@ const definitions: TextTransformDefinition[] = [
 			.replaceAll("k", "g")
 			.replaceAll("p", "b")
 			.replaceAll(/[,.?!](\s+|$)/g, " :DD ")
+	},
+	{
+		name: "boomer",
+		type: "method",
+		aliases: [],
+		description: "Randomly adds spaces before periods, commas and other sentence separators.",
+		data: (string) => {
+			string = string.replaceAll(/([a-z])['’]([a-z])/gi, "$1$2");
+			string = string.replaceAll(/(\w)([.,;:?!])/gi, (total, prefix, dot) => {
+				const roll = core.Utils.random(1, 3);
+				if (roll === 1) {
+					return total;
+				}
+
+				return `${prefix} ${dot}`;
+			});
+
+			return string;
+		}
 	}
 ];
 
