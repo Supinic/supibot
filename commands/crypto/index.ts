@@ -14,7 +14,8 @@ const cryptoSchema = z.record(
 
 const commonSymbolsMap = new Map<string, string>([
 	["BTC", "bitcoin"],
-	["ETH", "ethereum"]
+	["ETH", "ethereum"],
+	["XNO", "nano"]
 ]);
 
 export default declare({
