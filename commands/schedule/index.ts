@@ -84,7 +84,7 @@ export default declare({
 			const firstSegEnd = (firstSeg.end_time) ? new SupiDate(firstSeg.end_time) : null;
 
 			// Only mention the vacation if it affects the first segment in the list, and only if it hasn't ended yet.
-			if (firstSegStart > start && firstSegEnd && firstSegEnd < end && end > now) {
+			if (end > now && firstSegStart > start && (!firstSegEnd || firstSegEnd < end)) {
 				const verb = (start < now) ? "started" : "starts";
 				return {
 					reply: core.Utils.tag.trim `
